@@ -2,7 +2,7 @@ import torch
 from torch import nn
 from torch.distributed.tensor import DTensor
 
-from prime_rl.trainer.graft import route_outputs
+from prime_rl.trainer.graft import routed_adapters
 from prime_rl.trainer.models.layers.lora.base import LoRAModule, lora_parameter, merge_lora_weight
 
 
@@ -74,9 +74,11 @@ class GraftLoRALinear(LoRAModule):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x2d = x.view(-1, x.shape[-1])
         base_out = self.base_layer(x2d)
-        dropped = self.lora_dropout(x2d)
-        retain = dropped @ self.lora_A.T @ self.lora_B.T
-        forget = dropped @ self.forget_lora_A.T @ self.forget_lora_B.T
-        retain, forget = route_outputs(retain, forget, self.forget_grad_scale)
+        retain, forget = routed_adapters(
+            self.lora_dropout(x2d),
+            lambda h: h @ self.lora_A.T @ self.lora_B.T,
+            lambda h: h @ self.forget_lora_A.T @ self.forget_lora_B.T,
+            self.forget_grad_scale,
+        )
         lora_out = retain + self.forget_scale * forget
         return (base_out + self.scaling * lora_out).view(*x.shape[:-1], -1)
