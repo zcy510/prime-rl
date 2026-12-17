@@ -78,6 +78,15 @@ class FusionsConfig(BaseConfig):
     """Experimental. Shard fused 2-D weights along dim 1 under FSDP so that weight loading and checkpointing are zero-copy: the checkpoint reads and writes the fused weights and their optimizer state in place, instead of assembling a full copy of every fused weight on each rank first. Requires the hidden size to be divisible by the FSDP shard mesh size."""
 
 
+class GraftConfig(BaseConfig):
+    """GRAFT gradient routing (arXiv 2610.17062): each adapted module carries two adapters, RETAIN and FORGET. The
+    policy samples with both. Tokens of a sample the orchestrator's monitor flagged train FORGET only; the others
+    train both. Deploying RETAIN alone removes what FORGET absorbed."""
+
+    forget_grad_scale: float = Field(2.0, gt=0)
+    """Gradient multiplier on FORGET for flagged tokens; the forward value is unchanged."""
+
+
 class LoRAConfig(BaseConfig):
     """LoRA adapters. The trainer freezes all non-adapter parameters."""
 
@@ -103,6 +112,20 @@ class LoRAConfig(BaseConfig):
         "fc2_latent_proj",
     ]
     """Module names or regex patterns to apply LoRA to. Simple names (e.g. ``q_proj``) match any component in the module path; regex patterns match anywhere in the name. Names unknown to the current model are silently ignored, so defaults cover multiple architectures. NemotronH note: ``experts`` matches the ReLU² grouped experts; ``fc1_latent_proj``/``fc2_latent_proj`` adapt the latent projections. Add ``in_proj``/``out_proj`` to also LoRA Mamba."""
+
+    graft: GraftConfig | None = None
+    """GRAFT gradient routing with a RETAIN and a FORGET adapter of ``rank`` each. Needs ``model.compile = None``
+    and ``model.cp = 1``. Inference serves both adapters, as one rank ``2 * rank`` adapter or merged."""
+
+    @property
+    def served_rank(self) -> int:
+        """Rank of the adapter inference serves: RETAIN and FORGET side by side under GRAFT."""
+        return 2 * self.rank if self.graft is not None else self.rank
+
+    @property
+    def served_alpha(self) -> float:
+        """Alpha of the served adapter, which keeps each adapter's ``alpha / rank`` scaling."""
+        return 2 * self.alpha if self.graft is not None else self.alpha
 
     merge_for_inference: bool = False
     """Merge the adapter into the base weights on the trainer and send full weights, so inference serves a plain model without LoRA and every weight broadcast type works. Otherwise only the adapter is sent, which requires ``weight_broadcast.type = 'filesystem'``."""
@@ -299,6 +322,18 @@ class TrainerModelConfig(BaseModelConfig):
     def validate_scratch_lora(self):
         if self.init.type == "scratch" and self.lora is not None:
             raise ValueError('model.lora adapts pretrained weights, which model.init.type = "scratch" does not load')
+        return self
+
+    @model_validator(mode="after")
+    def validate_graft(self):
+        if self.lora is None or self.lora.graft is None:
+            return self
+        if self.compile is not None:
+            raise ValueError(
+                "model.lora.graft reads a per-token routing mask outside the graph: set model.compile = None"
+            )
+        if self.cp > 1:
+            raise ValueError("model.lora.graft routes whole packed sequences: set model.cp = 1")
         return self
 
     @model_validator(mode="after")

@@ -624,6 +624,7 @@ def build_sample(body: SampleBody, ref: SampleRef, plan: MicroBatchPlan) -> Trai
         trace_id=ref.trace_id,
         branch_index=ref.branch_index,
         staleness=staleness,
+        route=ref.route,
         routed_experts=None if body.routed_experts is None else slice_routed_experts(body.routed_experts, n),
         sampler_support=None if body.sampler_support is None else slice_sampler_support(body.sampler_support, n),
     )

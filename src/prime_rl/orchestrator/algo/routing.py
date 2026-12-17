@@ -8,7 +8,15 @@ import numpy as np
 import verifiers.v1 as vf
 
 from prime_rl.configs.blocks.algorithm import ActionLossType
-from prime_rl.orchestrator.credit import ADVANTAGE_KEY, RL_WEIGHT_KEY, SHAPED_REWARD_KEY, advantage_values
+from prime_rl.orchestrator.credit import (
+    ADVANTAGE_KEY,
+    RL_WEIGHT_KEY,
+    ROUTE_BOTH,
+    ROUTE_FORGET,
+    ROUTE_KEY,
+    SHAPED_REWARD_KEY,
+    advantage_values,
+)
 
 if TYPE_CHECKING:
     from prime_rl.env.heads import TraceHead
@@ -63,6 +71,11 @@ def assign_advantages(trace: TraceHead, branch: int, values: list[float] | np.nd
 def assign_rl_weight(trace: TraceHead, value: float) -> None:
     """Weight the rl loss of every sampled token on the trace's trainable branches by ``value``."""
     trace.info[RL_WEIGHT_KEY] = float(value)
+
+
+def assign_route(trace: TraceHead, flagged: bool) -> None:
+    """Route the trace's training samples: a flagged trace trains the FORGET adapter only (GRAFT)."""
+    trace.info[ROUTE_KEY] = ROUTE_FORGET if flagged else ROUTE_BOTH
 
 
 def is_trainable(trace: TraceHead) -> bool:

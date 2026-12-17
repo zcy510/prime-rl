@@ -98,6 +98,9 @@ class SampleRef(msgspec.Struct, array_like=True, gc=False, omit_defaults=True):
     routed_dtype: str | None = None
     images: list[list[int]] | None = None
     """``[offset, length]`` of each image placeholder run within ``num_tokens``."""
+    route: int = 0
+    """The GRAFT route of every token (``prime_rl.orchestrator.credit.ROUTE_*``): 0 trains every adapter, 1 the
+    FORGET adapter only."""
 
 
 class StepBatch(msgspec.Struct, array_like=True, gc=False, omit_defaults=True):
@@ -180,6 +183,8 @@ class TrainingSample(msgspec.Struct, array_like=True, gc=False, omit_defaults=Tr
     # The branch's routing rows and sampler support, cut to its tokens; None when it has none.
     routed_experts: RoutedExperts | None = None
     sampler_support: SamplerSupport | None = None
+    # The GRAFT route of the whole sample (``SampleRef.route``).
+    route: int = 0
 
 
 # Per-token streams of a MicroBatch and the dtype of each. A trainer rank builds them as numpy
@@ -237,3 +242,6 @@ class MicroBatch(msgspec.Struct, array_like=True, gc=False, omit_defaults=True):
     # Trailing padding tokens, folded into the last sequence's length by ``pad_micro_batch``.
     padding: int = 0
     staleness: memoryview | None = None
+    # Per-sequence GRAFT route, parallel to ``sequence_lengths`` (see ``SampleRef.route``). ``None`` when every
+    # packed sample trains every adapter.
+    routes: list[int] | None = None

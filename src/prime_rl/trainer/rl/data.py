@@ -84,6 +84,9 @@ class TensorMicroBatch(TypedDict):
     # Per-token staleness, -1 on tokens the policy did not sample
     staleness: Int[Tensor, "batch seq"] | None
 
+    # Per-sequence GRAFT route, parallel to ``sequence_lengths``; None when every sequence trains every adapter
+    routes: NotRequired[list[int] | None]
+
 
 class FakeDataLoader:
     def commit(self, step: int, release: bool) -> None:
@@ -478,6 +481,7 @@ class DataLoader:
             ce_weights=stream("ce_weights", np.float32),
             ref_kl_weights=stream("ref_kl_weights", np.float32),
             staleness=stream("staleness", np.int16),
+            routes=micro_batch.routes,
         )
 
 

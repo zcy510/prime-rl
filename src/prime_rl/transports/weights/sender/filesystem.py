@@ -44,8 +44,8 @@ class FileSystemWeightSender(WeightSender):
                 save_lora_config(
                     model,
                     step_dir,
-                    rank=self.lora_config.rank,
-                    alpha=self.lora_config.alpha,
+                    rank=self.lora_config.served_rank,
+                    alpha=self.lora_config.served_alpha,
                     dropout=self.lora_config.dropout,
                 )
         else:

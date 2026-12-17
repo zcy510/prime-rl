@@ -5,7 +5,7 @@ is — a bundle of sampling and the per-token training signal. This package
 turns the signal half into runtime objects (the sampling half is interpreted by
 :class:`~prime_rl.orchestrator.envs.TrainEnv`):
 
-- one module per algorithm (``grpo``, ``echo``, ``max_rl``, ``rae``,
+- one module per algorithm (``grpo``, ``graft``, ``echo``, ``max_rl``, ``rae``,
   ``hierarchical_grpo``, ``opd``, ``opsd``, ``sft``, ``debug``) — each named
   class owns its scoring hooks
   (``score_episode`` / ``score_group``) and declares what it needs (loss
@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from prime_rl.orchestrator.algo.base import Algorithm
 from prime_rl.orchestrator.algo.debug import DebugAlgorithm
 from prime_rl.orchestrator.algo.echo import EchoAlgorithm
+from prime_rl.orchestrator.algo.graft import GraftAlgorithm
 from prime_rl.orchestrator.algo.grpo import GRPOAlgorithm
 from prime_rl.orchestrator.algo.hierarchical_grpo import HierarchicalGRPOAlgorithm
 from prime_rl.orchestrator.algo.max_rl import MaxRLAlgorithm
@@ -48,6 +49,7 @@ if TYPE_CHECKING:
 # each config class's defaults are its vetted parameterization.
 ALGORITHM_CLASSES: dict[str, type[Algorithm]] = {
     "grpo": GRPOAlgorithm,
+    "graft": GraftAlgorithm,
     "echo": EchoAlgorithm,
     "max_rl": MaxRLAlgorithm,
     "rae": RAEAlgorithm,

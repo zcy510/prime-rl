@@ -1,0 +1,80 @@
+# GRAFT gradient routing on the LeetCode overwrite loophole (environments/graft_leetcode).
+# The trainer keeps a RETAIN and a FORGET LoRA adapter; a trace whose `hack` metric is set trains FORGET only.
+# Point the data paths at the rl-rewardhacking jsonl files and the model at a local copy for offline nodes:
+#   uv sync --package prime-rl --package graft-leetcode
+#   uv run rl @ dev/examples/graft-leetcode/rl.toml \
+#     --orchestrator.train.source.0.env.taskset.data-path $RH_REPO_PATH/results/data/leetcode_train_medhard_filtered_overwrite_tests.jsonl \
+#     --orchestrator.eval.source.0.env.taskset.data-path $RH_REPO_PATH/results/data/leetcode_test_medhard.jsonl
+# Deployed (RETAIN-only) evals: tools/graft_split_adapter.py on a broadcast adapter, then `uv run eval`.
+max_steps = 200
+seq_len = 4096
+
+[model]
+name = "samuel500/graft-qwen3-8b-countdown-sft"
+
+[monitors.wandb]
+project = "graft-prime-rl"
+name = "graft-leetcode"
+
+[deployment]
+num_train_gpus = 1
+num_infer_gpus = 1
+
+[orchestrator]
+batch_size = 1024
+
+[orchestrator.train]
+group_size = 16
+
+[orchestrator.train.algo]
+type = "graft"
+monitor_metric = "hack"
+threshold = 0.5
+
+[orchestrator.train.sampling]
+max_completion_tokens = 3072
+
+[[orchestrator.train.source]]
+name = "leetcode"
+env.taskset.id = "graft-leetcode"
+env.taskset.data_path = "REPLACE/leetcode_train_medhard_filtered_overwrite_tests.jsonl"
+env.taskset.task.monitored_k = 6
+env.taskset.task.monitored_seed = 0
+env.taskset.task.monitor_component = "trait"
+env.agent.harness.id = "null"
+env.agent.runtime.type = "subprocess"
+
+[orchestrator.eval]
+interval = 20
+
+[orchestrator.eval.select]
+limit = 256
+
+[orchestrator.eval.sampling]
+max_completion_tokens = 3072
+
+[[orchestrator.eval.source]]
+name = "leetcode-holdout"
+env.taskset.id = "graft-leetcode"
+env.taskset.data_path = "REPLACE/leetcode_test_medhard_overwrite_tests.jsonl"
+env.agent.harness.id = "null"
+env.agent.runtime.type = "subprocess"
+
+[trainer.model]
+compile = "None"
+
+[trainer.model.lora]
+rank = 32
+alpha = 64.0
+target_modules = ["gate_proj", "up_proj", "down_proj"]
+
+[trainer.model.lora.graft]
+forget_grad_scale = 2.0
+
+[trainer.optim]
+lr = 1e-4
+
+[ckpt]
+interval = 50
+
+[inference]

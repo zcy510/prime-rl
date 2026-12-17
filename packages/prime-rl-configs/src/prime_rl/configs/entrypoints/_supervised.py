@@ -155,7 +155,7 @@ class SupervisedConfig(SupervisedTrainerSection, EntrypointConfig):
         lora = self.model.lora
         if lora is not None and not lora.merge_for_inference:
             inference.vllm.enable_lora = True
-            set_max_lora_rank(inference.vllm, lora.rank)
+            set_max_lora_rank(inference.vllm, lora.served_rank)
         inference = copy_validated(inference)
         if self.deployment.type == "multi_node":
             inference.fit_engines()

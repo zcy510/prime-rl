@@ -96,6 +96,7 @@ from prime_rl.trainer.utils import (
     setup_torch_distributed,
 )
 from prime_rl.trainer.world import get_world
+from prime_rl.trainer.graft import route_mask, set_forget_only
 from prime_rl.trainer.lora import get_lora_state
 from prime_rl.utils.heartbeat import Heartbeat
 from prime_rl import monitors
@@ -461,6 +462,7 @@ def train(config: TrainerConfig):
         step_local_num_tokens = 0
         step_local_flops = 0
         score_centering = config.loss.type == "icepop" and config.loss.score_centering
+        graft_enabled = config.model.lora is not None and config.model.lora.graft is not None
         score_centering_errors = []
         for micro_step, micro_batch in enumerate(micro_batch_workers(prepare, micro_batches)):
             step_local_num_tokens += micro_batch["input_ids"].shape[1]
@@ -575,6 +577,9 @@ def train(config: TrainerConfig):
                     f"support rows {label_support.num_rows} are not aligned with labels shape {tuple(labels.shape)}"
                 )
 
+            forget_only = route_mask(micro_batch.get("routes"), micro_batch["sequence_lengths"], "cuda")
+            set_forget_only(forget_only)
+
             # Forward pass with per-token temperatures
             with maybe_record_function("forward"), maybe_activation_offloading(config.model.ac_offloading, model):
                 out = forward(
@@ -654,6 +659,14 @@ def train(config: TrainerConfig):
                 begin_backward(gradient_manager, final_backward=micro_step == len(micro_batches) - 1)
                 loss.backward()
                 finish_backward(gradient_manager)
+            set_forget_only(None)
+            if graft_enabled:
+                flagged = (
+                    forget_only.float()
+                    if forget_only is not None
+                    else torch.zeros_like(loss_mask[0], dtype=torch.float)
+                )
+                tensor_stats.add("graft/forget_only_tokens", flagged, loss_mask)
 
             mm_kwargs = None
 

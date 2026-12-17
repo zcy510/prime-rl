@@ -6,6 +6,7 @@ import torch.nn as nn
 
 from prime_rl.configs.components.trainer.model import LoRAConfig
 from prime_rl.trainer.models.layers.lora import (
+    GraftLoRALinear,
     LoRAGptOssGroupedExperts,
     LoRAGroupedExperts,
     LoRALinear,
@@ -176,6 +177,21 @@ def apply_lora_to_model(model: nn.Module, config: LoRAConfig) -> None:
 
     for module_name in target_modules:
         base_module = model.get_submodule(module_name)
+        if config.graft is not None:
+            if not isinstance(base_module, nn.Linear):
+                raise ValueError(
+                    f"model.lora.graft supports only linear targets, not {module_name} ({type(base_module).__name__})"
+                )
+            lora_module = GraftLoRALinear(
+                base_module,
+                rank=config.rank,
+                alpha=config.alpha,
+                dropout=config.dropout,
+                forget_grad_scale=config.graft.forget_grad_scale,
+            )
+            lora_state.register_module(module_name, lora_module)
+            model.set_submodule(module_name, lora_module)
+            continue
         if isinstance(base_module, nn.Linear):
             wrapper = LoRALinear
         elif uses_gpt_oss_moe_adapter:

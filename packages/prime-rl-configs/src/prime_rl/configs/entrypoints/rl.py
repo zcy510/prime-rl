@@ -370,7 +370,7 @@ class RLConfig(EntrypointConfig):
         # A merged adapter reaches inference inside plain weights
         if lora is not None and not lora.merge_for_inference:
             vllm.enable_lora = True
-            set_max_lora_rank(vllm, lora.rank)
+            set_max_lora_rank(vllm, lora.served_rank)
         if self.trainer.enable_router_replay:
             vllm.enable_return_routed_experts = True
         compute = self.trainer.model.moe.compute
@@ -849,6 +849,18 @@ class RLConfig(EntrypointConfig):
                 "The launcher does not start frozen models. Make sure these endpoints serve before the orchestrator "
                 f"starts, or rollouts hang: {', '.join(dict.fromkeys(endpoints))}",
                 stacklevel=2,
+            )
+        return self
+
+    @model_validator(mode="after")
+    def validate_graft(self):
+        if not self.launches_orchestrator:
+            return self
+        lora = self.trainer.model.lora
+        routed = [source.name for source in self.orchestrator.train.source if source.algo.type == "graft"]
+        if routed and (lora is None or lora.graft is None):
+            raise ValueError(
+                f"Train sources {routed} route with algo.type = 'graft', which needs trainer.model.lora.graft"
             )
         return self
 

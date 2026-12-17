@@ -182,6 +182,23 @@ class GRPOAlgoConfig(BaseAlgoConfig):
     """How the rl loss weights tokens across prompt groups. ``token``: every loss token in the batch weighs the same, so groups with more total tokens dominate the gradient. ``prompt``: prompt-mean (MiMo-V2.6 Eq. 1) — each trainable token of group ``q`` gets rl weight ``1 / T_q`` (``T_q`` = the group's trainable tokens), and the trainer divides the rl loss by the summed weights, i.e. the number of groups. All rl envs of a run must use the same value."""
 
 
+class GraftAlgoConfig(GRPOAlgoConfig):
+    """GRPO credit plus GRAFT routing (arXiv 2610.17062): a trace whose monitor metric reaches ``threshold`` trains
+    the FORGET adapter only. Needs ``trainer.model.lora.graft``."""
+
+    type: Literal["graft"] = "graft"  # type: ignore[assignment]
+
+    monitor_metric: str = "hack"
+    """The env metric (``trace.metrics``) the monitor writes. A trace that lacks it is an error."""
+
+    threshold: float = 0.5
+    """A trace is flagged when its monitor metric is at least this."""
+
+    route_if_paid: bool = False
+    """Route a flagged trace only when its reward is above 0: an unrewarded hack gets no positive advantage and
+    trains both adapters."""
+
+
 class EchoAlgoConfig(GRPOAlgoConfig):
     """ECHO: group-relative advantage on action tokens (GRPO), plus weighted
     CE on env-provided tokens of later turns (tool output, user feedback),
@@ -364,6 +381,7 @@ class DebugAlgoConfig(BaseAlgoConfig):
 
 AlgoConfig: TypeAlias = Annotated[
     GRPOAlgoConfig
+    | GraftAlgoConfig
     | EchoAlgoConfig
     | MaxRLAlgoConfig
     | RAEAlgoConfig

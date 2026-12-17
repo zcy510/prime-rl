@@ -21,6 +21,15 @@ ADVANTAGE_KEY = "advantage"
 RL_WEIGHT_KEY = "rl_weight"
 """``trace.info`` key of the trace's rl loss weight; unset means 1.0."""
 
+ROUTE_KEY = "route"
+"""``trace.info`` key of the trace's GRAFT route (``ROUTE_BOTH`` / ``ROUTE_FORGET``); unset means ``ROUTE_BOTH``."""
+
+ROUTE_BOTH = 0
+"""The trace trains every adapter."""
+
+ROUTE_FORGET = 1
+"""The trace was flagged by the monitor and trains the FORGET adapter only."""
+
 SHAPED_REWARD_KEY = "shaped_reward"
 """``trace.info`` key of the reward the trace's advantage derives from, after all of the algorithm's
 shaping: ``advantage = shaped_reward - baseline``. Unset where the advantage is not a reward minus a
@@ -68,6 +77,11 @@ def advantage_values(trace: TraceHead) -> np.ndarray | None:
 def trace_rl_weight(trace: TraceHead) -> float | None:
     """The trace's rl loss weight, or None if it was assigned none."""
     return trace.info.get(RL_WEIGHT_KEY)
+
+
+def trace_route(trace: TraceHead) -> int:
+    """The trace's GRAFT route."""
+    return trace.info.get(ROUTE_KEY, ROUTE_BOTH)
 
 
 def trace_shaped_reward(trace: TraceHead) -> float | None:

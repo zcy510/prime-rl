@@ -209,6 +209,7 @@ def prepare_sample(sample: TrainingSample) -> MicroBatch:
         staleness=sample.staleness,
         routed_experts=sample.routed_experts,
         sampler_support=sample.sampler_support,
+        routes=[sample.route] if sample.route else None,
     )
 
 
@@ -219,6 +220,7 @@ def materialize_bin(samples: Sequence[MicroBatch]) -> MicroBatch:
     has_mm_token_type_ids = any(sample.mm_token_type_ids is not None for sample in samples)
     has_stream = {name: any(getattr(s, name) is not None for s in samples) for name in STREAM_FILL}
     has_staleness = any(sample.staleness is not None for sample in samples)
+    has_routes = any(sample.routes is not None for sample in samples)
 
     input_ids: list[np.ndarray] = []
     loss_mask: list[np.ndarray] = []
@@ -235,6 +237,7 @@ def materialize_bin(samples: Sequence[MicroBatch]) -> MicroBatch:
     trace_ids: list[str] = []
     branch_indices: list[int] = []
     staleness: list[np.ndarray] | None = [] if has_staleness else None
+    routes: list[int] | None = [] if has_routes else None
 
     offset = 0
     for sample in samples:
@@ -277,6 +280,8 @@ def materialize_bin(samples: Sequence[MicroBatch]) -> MicroBatch:
             staleness.append(
                 sample.staleness if sample.staleness is not None else np.full(sample_len, -1, dtype=np.int16)
             )
+        if routes is not None:
+            routes.extend(sample.routes or [0] * len(sample.sequence_lengths))
         offset += sample_len
 
     sequence_lengths = [len(sample.input_ids) for sample in samples]
@@ -300,6 +305,7 @@ def materialize_bin(samples: Sequence[MicroBatch]) -> MicroBatch:
         trace_ids=trace_ids,
         branch_indices=branch_indices,
         staleness=np.concatenate(staleness) if staleness is not None else None,
+        routes=routes,
         routed_experts=_pack_routed_experts(samples),
         sampler_support=_pack_sampler_support(samples),
     )
@@ -409,7 +415,7 @@ def assert_token_arrays_aligned(micro_batch: MicroBatch) -> None:
         f"sequence_lengths sum {sum(micro_batch.sequence_lengths)} != {num_tokens} tokens"
     )
     num_sequences = len(micro_batch.sequence_lengths)
-    for name in ("env_names", "trace_ids", "branch_indices"):
+    for name in ("env_names", "trace_ids", "branch_indices", "routes"):
         values = getattr(micro_batch, name)
         assert values is None or len(values) == num_sequences, (
             f"{name} misaligned after packing: {len(values)} != {num_sequences} sequences"

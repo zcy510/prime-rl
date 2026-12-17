@@ -24,7 +24,13 @@ from typing import TYPE_CHECKING
 from prime_rl.configs.components.orchestrator import OrchestratorConfig
 from prime_rl.control.types import ConfigUpdate, Reconfigurable
 from prime_rl.orchestrator.algo.base import is_solved_all, is_solved_none, iter_trainable_traces
-from prime_rl.orchestrator.credit import branch_token_advantages, token_advantages, trace_advantage, trace_rl_weight
+from prime_rl.orchestrator.credit import (
+    branch_token_advantages,
+    token_advantages,
+    trace_advantage,
+    trace_rl_weight,
+    trace_route,
+)
 from prime_rl.orchestrator.envs import TrainEnvs
 from prime_rl.orchestrator.metrics import RolloutWindow, TrainEpisodes
 from prime_rl.orchestrator.types import DispatchFailure, GroupCancellation, Progress, TrainBatch
@@ -106,6 +112,7 @@ def queued_samples(
     token_values = branch_token_advantages(trace)
     advantage = None if token_values is not None else trace_advantage(trace)
     rl_weight = trace_rl_weight(trace)
+    route = trace_route(trace)
     samples = []
     for index, summary in payload["branches"].items():
         num_tokens = mm_cut(summary.get("images") or [], summary["num_tokens"], seq_len)
@@ -126,6 +133,7 @@ def queued_samples(
             temperature=temperature,
             advantage=advantage,
             rl_weight=rl_weight,
+            route=route,
             policy_start=policy_start,
             fields=summary["fields"],
             routed_shape=summary.get("routed_shape"),
