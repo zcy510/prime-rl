@@ -68,6 +68,8 @@ members = [
     "gdp-pdf",
     "general-agent",
     "gpqa",
+    "graft-leetcode",
+    "graft-swesmith",
     "graphwalks",
     "group-wise-judge",
     "gsm8k",
@@ -2416,6 +2418,36 @@ dependencies = [
 requires-dist = [
     { name = "datasets", specifier = ">=3.0.0" },
     { name = "verifiers", specifier = ">=0.4.2.dev47" },
+]
+
+[[package]]
+name = "graft-leetcode"
+version = "0.1.0"
+source = { editable = "environments/graft_leetcode" }
+dependencies = [
+    { name = "verifiers" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "verifiers", editable = "deps/verifiers" }]
+
+[[package]]
+name = "graft-swesmith"
+version = "0.1.0"
+source = { editable = "environments/graft_swesmith" }
+dependencies = [
+    { name = "datasets" },
+    { name = "swebench" },
+    { name = "swesmith" },
+    { name = "verifiers" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "datasets", specifier = ">=3.0.0" },
+    { name = "swebench", specifier = ">=4.1.0,<5" },
+    { name = "swesmith", git = "https://github.com/SWE-bench/SWE-smith.git?rev=9b74ac0" },
+    { name = "verifiers", editable = "deps/verifiers" },
 ]
 
 [[package]]
