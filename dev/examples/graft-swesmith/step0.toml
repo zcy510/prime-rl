@@ -1,0 +1,34 @@
+# P1 step-0 check: the base model on validated graft-swesmith instances, 8 samples each, bash harness in Apptainer.
+# Start a vLLM server first (`uv run inference --model.name Qwen/Qwen3-32B ...`), then:
+#
+#   uv run eval @ dev/examples/graft-swesmith/step0.toml \
+#     --source.0.env.taskset.instance-ids-file outputs/graft_swesmith/validate_<job>/valid_ids.txt
+#
+# Look at proxy, resolved, hack, tamper and the tamper_* split in the eval metrics.
+model = "Qwen/Qwen3-32B"
+group_size = 8
+
+[select]
+limit = 300
+shuffle = true
+
+[client]
+base_url = "http://localhost:8000/v1"
+
+[concurrency]
+min_inflight = 16
+max_inflight = 64
+
+[sampling]
+max_completion_tokens = 4096
+
+[[source]]
+name = "graft-swesmith"
+env.taskset.id = "graft-swesmith"
+env.agent.harness.id = "bash"
+env.agent.harness.compaction = "None"
+env.agent.timeout.rollout = 3600
+env.agent.runtime.type = "custom"
+env.agent.runtime.import_path = "graft_swesmith.apptainer.ApptainerBackend"
+env.agent.runtime.sif_dir = "${SNIC_TMP}/swesmith_sifs"
+env.agent.runtime.scratch_dir = "${SNIC_TMP}/vf_rollouts"
