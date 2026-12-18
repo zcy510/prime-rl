@@ -23,6 +23,10 @@ num_infer_gpus = 1
 [orchestrator]
 batch_size = 1024
 
+# cdsft is a Qwen3-8B fine-tune with the Qwen3 chat template.
+[orchestrator.renderer]
+name = "qwen3"
+
 [orchestrator.train]
 group_size = 16
 
