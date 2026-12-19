@@ -40,7 +40,8 @@ if [ "$(uname -m)" = aarch64 ]; then
 fi
 export UV_PROJECT_ENVIRONMENT=$SNIC_TMP/venv UV_CACHE_DIR=${UV_CACHE_DIR:-$SNIC_TMP/uv_cache} \
   UV_PYTHON_INSTALL_DIR=$SNIC_TMP/uv_python HF_HOME=${HF_HOME:-$SNIC_TMP/hf}
-uv sync --locked --extra inference --package prime-rl --package graft-swesmith
+# `disagg` carries the vllm-router binary that `uv run inference` puts in front of the engines.
+uv sync --locked --extra inference --extra disagg --package prime-rl --package graft-swesmith
 
 # The CLI cannot address a [[source]] entry, so add the id file to a copy of step0.toml (its last block is the source).
 mkdir -p "$OUT_DIR"
