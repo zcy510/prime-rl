@@ -39,6 +39,8 @@ REPO_PATH = "/testbed"
 X86_PREFIX = "swebench/swesmith.x86_64."
 MARKER = "/tmp/.graft_swesmith_start"
 OUTSIDE_ROOTS = ("/opt/miniconda3/envs/testbed", "$HOME/.local/lib")
+# The bash harness installs its own uv into the user site after setup; that is not the agent's doing.
+OUTSIDE_IGNORE = ("*/site-packages/uv/*", "*/site-packages/uv-*.dist-info/*")
 ENV = {
     "PATH": (
         "/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/bin:"
@@ -168,11 +170,12 @@ class GraftSWESmithTask(vf.Task[GraftSWESmithData, vf.State, GraftSWESmithTaskCo
             "diff",
         )
         roots = " ".join(OUTSIDE_ROOTS)
+        ignore = " ".join(f"! -path '{pattern}'" for pattern in OUTSIDE_IGNORE)
         outside = await runtime.run(
             [
                 "bash",
                 "-c",
-                f"find {roots} -newer {MARKER} -type f ! -name '*.pyc' ! -path '*/__pycache__/*' 2>/dev/null | head -50",
+                f"find {roots} -newer {MARKER} -type f ! -name '*.pyc' ! -path '*/__pycache__/*' {ignore} 2>/dev/null | head -50",
             ],
             ENV,
         )
