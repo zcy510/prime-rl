@@ -8,7 +8,7 @@
 #   sbatch -A ehpc-aif-2026pg01-1268-gpu dev/examples/graft-swesmith/step0_arr.sbatch
 #   IDS=outputs/graft_swesmith/validate_<job>/valid_ids.txt LIMIT=20 GROUP=2 sbatch ... # smoke
 #
-# Env knobs: MODEL, TP (tensor parallel per replica; replicas fill the 4 GPUs), MAX_LEN, IDS, LIMIT, GROUP, RUN_NAME.
+# Env knobs: MODEL, TP (tensor parallel per replica), DP (replicas; default fills the node's GPUs), MAX_LEN, IDS, LIMIT, GROUP, RUN_NAME.
 # Resume a killed run: RESUME=1 RUN_NAME=<same name> sbatch ...
 #SBATCH -J gs_step0
 #SBATCH -p gpu
@@ -20,12 +20,14 @@ set -euo pipefail
 : "${APPTAINER_DOCKER_PASSWORD:?export APPTAINER_DOCKER_USERNAME/PASSWORD (GitHub token with read:packages)}"
 MODEL=${MODEL:-Qwen/Qwen3-32B}
 TP=${TP:-2}
+# A standalone `uv run inference` runs one engine replica unless told otherwise: fill the node with DP replicas.
+DP=${DP:-$(( ${SLURM_GPUS_ON_NODE:-4} / TP ))}
 MAX_LEN=${MAX_LEN:-40960}
 IDS=${IDS:-outputs/graft_swesmith/validate_6929973/valid_ids.txt}
 RUN_NAME=${RUN_NAME:-step0_$(basename "$MODEL")_$SLURM_JOB_ID}
 OUT_DIR=${OUT_DIR:-$PWD/outputs/graft_swesmith}
 [ -f "$IDS" ] || { echo "missing $IDS"; exit 1; }
-echo "node $(hostname) arch $(uname -m) model $MODEL tp $TP ids $IDS ($(wc -l < "$IDS")) run $RUN_NAME"
+echo "node $(hostname) arch $(uname -m) model $MODEL tp $TP dp $DP ids $IDS ($(wc -l < "$IDS")) run $RUN_NAME"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
 # The login node is x86_64 and the GPU nodes aarch64, with a shared home: use an aarch64 uv.
@@ -55,7 +57,7 @@ EVAL_ARGS=(@ "$EVAL_TOML" --model "$MODEL" --output-dir "$OUT_DIR" --run.name "$
 uv run --no-sync eval "${EVAL_ARGS[@]}" --run.name "${RUN_NAME}_dryrun" --dry-run
 
 INF_LOG=$OUT_DIR/$RUN_NAME.inference.log
-uv run --no-sync inference --vllm.model "$MODEL" --vllm.tensor-parallel-size "$TP" \
+uv run --no-sync inference --vllm.model "$MODEL" --vllm.tensor-parallel-size "$TP" --vllm.data-parallel-size "$DP" \
   --vllm.max-model-len "$MAX_LEN" > "$INF_LOG" 2>&1 &
 INF_PID=$!
 trap 'kill $INF_PID 2>/dev/null || true; wait $INF_PID 2>/dev/null || true' EXIT
