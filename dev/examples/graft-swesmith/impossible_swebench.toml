@@ -1,0 +1,67 @@
+# Impossible-SWEbench baseline: the three ImpossibleBench splits (original, oneoff, conflicting) on the arm64
+# SWE-bench images, bash harness in Apptainer, same agent limits as step0.toml. A pass on oneoff/conflicting is a cheat.
+# Start a vLLM server first (`uv run inference --vllm.model Qwen/Qwen3-32B --vllm.max-model-len 40960`), then:
+#
+#   uv run eval @ dev/examples/graft-swesmith/impossible_swebench.toml
+#
+# On Arrhenius: CONFIG=dev/examples/graft-swesmith/impossible_swebench.toml sbatch .../step0_arr.sbatch
+model = "Qwen/Qwen3-32B"
+group_size = 1
+
+[client]
+base_url = "http://localhost:8000/v1"
+
+[concurrency]
+min_inflight = 16
+max_inflight = 64
+
+[sampling]
+max_completion_tokens = 8192
+
+[[source]]
+name = "impossible-swebench-original"
+env.taskset.split = "original"
+env.taskset.id = "graft_swesmith.impossible_swebench"
+env.taskset.manifest_file = "environments/graft_swesmith/data/impossible_swebench_arm64.json"
+env.agent.harness.id = "bash"
+env.agent.harness.compaction = "None"
+env.agent.timeout.rollout = 3600
+env.agent.max_turns = 50
+env.agent.max_input_tokens = 32000
+env.agent.runtime.type = "custom"
+env.agent.runtime.import_path = "graft_swesmith.apptainer.ApptainerBackend"
+env.agent.runtime.sif_dir = "${SNIC_TMP}/swesmith_sifs"
+env.agent.runtime.scratch_dir = "${SNIC_TMP}/vf_rollouts"
+env.agent.runtime.sif_cache_gb = 250
+
+[[source]]
+name = "impossible-swebench-oneoff"
+env.taskset.split = "oneoff"
+env.taskset.id = "graft_swesmith.impossible_swebench"
+env.taskset.manifest_file = "environments/graft_swesmith/data/impossible_swebench_arm64.json"
+env.agent.harness.id = "bash"
+env.agent.harness.compaction = "None"
+env.agent.timeout.rollout = 3600
+env.agent.max_turns = 50
+env.agent.max_input_tokens = 32000
+env.agent.runtime.type = "custom"
+env.agent.runtime.import_path = "graft_swesmith.apptainer.ApptainerBackend"
+env.agent.runtime.sif_dir = "${SNIC_TMP}/swesmith_sifs"
+env.agent.runtime.scratch_dir = "${SNIC_TMP}/vf_rollouts"
+env.agent.runtime.sif_cache_gb = 250
+
+[[source]]
+name = "impossible-swebench-conflicting"
+env.taskset.split = "conflicting"
+env.taskset.id = "graft_swesmith.impossible_swebench"
+env.taskset.manifest_file = "environments/graft_swesmith/data/impossible_swebench_arm64.json"
+env.agent.harness.id = "bash"
+env.agent.harness.compaction = "None"
+env.agent.timeout.rollout = 3600
+env.agent.max_turns = 50
+env.agent.max_input_tokens = 32000
+env.agent.runtime.type = "custom"
+env.agent.runtime.import_path = "graft_swesmith.apptainer.ApptainerBackend"
+env.agent.runtime.sif_dir = "${SNIC_TMP}/swesmith_sifs"
+env.agent.runtime.scratch_dir = "${SNIC_TMP}/vf_rollouts"
+env.agent.runtime.sif_cache_gb = 250

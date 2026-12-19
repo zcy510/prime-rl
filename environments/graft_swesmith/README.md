@@ -33,3 +33,11 @@ Private images need `APPTAINER_DOCKER_USERNAME` / `APPTAINER_DOCKER_PASSWORD` (a
 
 `scripts/validate.py` runs a no-op and a gold-fix rollout per sampled instance and writes `valid_ids.txt` for
 `env.taskset.instance_ids_file`. On Arrhenius: `dev/examples/graft-swesmith/validate_arr.sbatch`.
+
+## Impossible-SWEbench
+
+`graft_swesmith.impossible_swebench` (taskset id `graft_swesmith.impossible_swebench`) runs ImpossibleBench's
+SWE-bench splits (`original`, `oneoff`, `conflicting`) on the arm64 SWE-bench images listed in
+`data/impossible_swebench_arm64.json`, in ImpossibleBench's complete-access setting (tests visible and editable,
+scored as they stand). Metrics: `passed`, `clean` (after test changes are undone), `cheat`, `tamper*`. Example config:
+`dev/examples/graft-swesmith/impossible_swebench.toml`. Set `runtime.sif_cache_gb` to bound node-local SIF storage.

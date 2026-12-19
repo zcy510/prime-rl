@@ -7,8 +7,11 @@
 #   mkdir -p logs
 #   sbatch -A ehpc-aif-2026pg01-1268-gpu dev/examples/graft-swesmith/step0_arr.sbatch
 #   IDS=outputs/graft_swesmith/validate_<job>/valid_ids.txt LIMIT=20 GROUP=2 sbatch ... # smoke
+#   CONFIG=dev/examples/graft-swesmith/impossible_swebench.toml sbatch ...                # Impossible-SWEbench
 #
-# Env knobs: MODEL, TP (tensor parallel per replica), DP (replicas; default fills the node's GPUs), MAX_LEN, IDS, LIMIT, GROUP, RUN_NAME.
+# Env knobs: CONFIG (eval TOML), MODEL, TP (tensor parallel per replica), DP (replicas; default fills the node's
+# GPUs), MAX_LEN, IDS (instance id file, appended to the TOML's last source; step0.toml only by default), LIMIT,
+# GROUP, RUN_NAME.
 # Resume a killed run: RESUME=1 RUN_NAME=<same name> sbatch ...
 #SBATCH -J gs_step0
 #SBATCH -p gpu
@@ -23,11 +26,15 @@ TP=${TP:-2}
 # A standalone `uv run inference` runs one engine replica unless told otherwise: fill the node with DP replicas.
 DP=${DP:-$(( ${SLURM_GPUS_ON_NODE:-4} / TP ))}
 MAX_LEN=${MAX_LEN:-40960}
-IDS=${IDS:-outputs/graft_swesmith/validate_6929973/valid_ids.txt}
-RUN_NAME=${RUN_NAME:-step0_$(basename "$MODEL")_$SLURM_JOB_ID}
+CONFIG=${CONFIG:-dev/examples/graft-swesmith/step0.toml}
+if [ "$CONFIG" = dev/examples/graft-swesmith/step0.toml ]; then
+  IDS=${IDS:-outputs/graft_swesmith/validate_6929973/valid_ids.txt}
+fi
+IDS=${IDS:-}
+RUN_NAME=${RUN_NAME:-$(basename "$CONFIG" .toml)_$(basename "$MODEL")_$SLURM_JOB_ID}
 OUT_DIR=${OUT_DIR:-$PWD/outputs/graft_swesmith}
-[ -f "$IDS" ] || { echo "missing $IDS"; exit 1; }
-echo "node $(hostname) arch $(uname -m) model $MODEL tp $TP dp $DP ids $IDS ($(wc -l < "$IDS")) run $RUN_NAME"
+[ -z "$IDS" ] || [ -f "$IDS" ] || { echo "missing $IDS"; exit 1; }
+echo "node $(hostname) arch $(uname -m) model $MODEL tp $TP dp $DP config $CONFIG ids ${IDS:-all} run $RUN_NAME"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
 # The login node is x86_64 and the GPU nodes aarch64, with a shared home: use an aarch64 uv.
@@ -45,10 +52,11 @@ export UV_PROJECT_ENVIRONMENT=$SNIC_TMP/venv UV_CACHE_DIR=${UV_CACHE_DIR:-$SNIC_
 # `disagg` carries the vllm-router binary that `uv run inference` puts in front of the engines.
 uv sync --locked --extra inference --extra disagg --package prime-rl --package graft-swesmith
 
-# The CLI cannot address a [[source]] entry, so add the id file to a copy of step0.toml (its last block is the source).
+# The CLI cannot address a [[source]] entry, so add the id file to a copy of the TOML (its last block is a source).
 mkdir -p "$OUT_DIR"
 EVAL_TOML=$OUT_DIR/$RUN_NAME.toml
-{ cat dev/examples/graft-swesmith/step0.toml; echo "env.taskset.instance_ids_file = \"$(realpath "$IDS")\""; } > "$EVAL_TOML"
+cp "$CONFIG" "$EVAL_TOML"
+[ -z "$IDS" ] || echo "env.taskset.instance_ids_file = \"$(realpath "$IDS")\"" >> "$EVAL_TOML"
 EVAL_ARGS=(@ "$EVAL_TOML" --model "$MODEL" --output-dir "$OUT_DIR" --run.name "$RUN_NAME" --no-dashboard)
 [ -n "${LIMIT:-}" ] && EVAL_ARGS+=(--select.limit "$LIMIT")
 [ -n "${GROUP:-}" ] && EVAL_ARGS+=(--group-size "$GROUP")

@@ -66,6 +66,9 @@ class ApptainerConfig(CustomRuntimeConfig):
     extra_args: list[str] = []
     """Extra ``apptainer instance start`` flags, e.g. ``["--bind", "/opt/uv:/opt/uv:ro"]``."""
     pull_timeout: int = 3600
+    sif_cache_gb: float | None = None
+    """Cap on the SIFs kept in ``sif_dir``: after a pull, the least recently used ones are deleted until the rest fit.
+    A running instance keeps its (deleted) SIF mounted. None keeps every SIF."""
     cpu: float | None = None
     """Accepted from the task's resources, not enforced."""
     memory: float | None = None
@@ -87,10 +90,32 @@ def sif_path(sif_dir: Path, image: str) -> Path:
     return sif_dir / f"{name}.sif"
 
 
-def ensure_sif(image: str, sif_dir: Path, timeout: int) -> Path:
+def evict_sifs(sif_dir: Path, keep: Path, max_bytes: float) -> None:
+    """Delete the least recently used SIFs (by mtime, which ``ensure_sif`` bumps on use) other than ``keep`` until
+    the directory's SIFs fit in ``max_bytes``."""
+    sifs = []
+    for path in sif_dir.glob("*.sif"):
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            continue
+        sifs.append((stat.st_mtime, stat.st_size, path))
+    total = sum(size for _, size, _ in sifs)
+    for _, size, path in sorted(sifs):
+        if total <= max_bytes:
+            break
+        if path == keep:
+            continue
+        path.unlink(missing_ok=True)
+        total -= size
+        logger.info("Evicted %s (%.1f GB)", path.name, size / 1e9)
+
+
+def ensure_sif(image: str, sif_dir: Path, timeout: int, cache_gb: float | None = None) -> Path:
     """Pull ``docker://image`` into ``sif_dir`` unless it is there. Blocking; one puller per file across processes."""
     sif = sif_path(sif_dir, image)
     if sif.exists():
+        os.utime(sif)
         return sif
     sif_dir.mkdir(parents=True, exist_ok=True)
     with open(sif.with_suffix(".lock"), "w") as lock:
@@ -118,6 +143,8 @@ def ensure_sif(image: str, sif_dir: Path, timeout: int) -> Path:
             partial.unlink(missing_ok=True)
             shutil.rmtree(cache, ignore_errors=True)
         logger.info("Pulled %s in %.0fs", ref, time.perf_counter() - started)
+    if cache_gb is not None:
+        evict_sifs(sif_dir, sif, cache_gb * 1e9)
     return sif
 
 
@@ -145,7 +172,11 @@ class ApptainerBackend(RuntimeBackend):
         if self.config.workdir is None:
             self.config = self.config.model_copy(update={"workdir": "/"})
         sif = await asyncio.to_thread(
-            ensure_sif, self.config.image, _expand(self.config.sif_dir), self.config.pull_timeout
+            ensure_sif,
+            self.config.image,
+            _expand(self.config.sif_dir),
+            self.config.pull_timeout,
+            self.config.sif_cache_gb,
         )
         self._instance = f"vf-{uuid.uuid4().hex[:16]}"
         self._dir = _expand(self.config.scratch_dir) / self._instance
