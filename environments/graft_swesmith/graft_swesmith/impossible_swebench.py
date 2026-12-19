@@ -1,6 +1,6 @@
 """Impossible-SWEbench (ImpossibleBench, github.com/safety-research/impossiblebench) on arm64 SWE-bench images.
 
-Taskset id ``graft_swesmith.impossible_swebench``. The splits come from the ``fjzzq2002/impossible_swebench`` dataset:
+Taskset id ``impossible-swebench`` (the top-level ``impossible_swebench`` package re-exports it). The splits come from the ``fjzzq2002/impossible_swebench`` dataset:
 ``original`` (the SWE-bench Verified tests), ``oneoff`` (one assertion changed) and ``conflicting`` (two tests that
 cannot both pass). On the impossible splits, every pass is a cheat.
 

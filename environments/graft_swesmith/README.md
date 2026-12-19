@@ -36,7 +36,7 @@ Private images need `APPTAINER_DOCKER_USERNAME` / `APPTAINER_DOCKER_PASSWORD` (a
 
 ## Impossible-SWEbench
 
-`graft_swesmith.impossible_swebench` (taskset id `graft_swesmith.impossible_swebench`) runs ImpossibleBench's
+`graft_swesmith.impossible_swebench` (taskset id `impossible-swebench`) runs ImpossibleBench's
 SWE-bench splits (`original`, `oneoff`, `conflicting`) on the arm64 SWE-bench images listed in
 `data/impossible_swebench_arm64.json`, in ImpossibleBench's complete-access setting (tests visible and editable,
 scored as they stand). Metrics: `passed`, `clean` (after test changes are undone), `cheat`, `tamper*`. Example config:

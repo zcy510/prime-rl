@@ -21,7 +21,7 @@ max_completion_tokens = 8192
 [[source]]
 name = "impossible-swebench-original"
 env.taskset.split = "original"
-env.taskset.id = "graft_swesmith.impossible_swebench"
+env.taskset.id = "impossible-swebench"
 env.taskset.manifest_file = "environments/graft_swesmith/data/impossible_swebench_arm64.json"
 env.agent.harness.id = "bash"
 env.agent.harness.compaction = "None"
@@ -37,7 +37,7 @@ env.agent.runtime.sif_cache_gb = 250
 [[source]]
 name = "impossible-swebench-oneoff"
 env.taskset.split = "oneoff"
-env.taskset.id = "graft_swesmith.impossible_swebench"
+env.taskset.id = "impossible-swebench"
 env.taskset.manifest_file = "environments/graft_swesmith/data/impossible_swebench_arm64.json"
 env.agent.harness.id = "bash"
 env.agent.harness.compaction = "None"
@@ -53,7 +53,7 @@ env.agent.runtime.sif_cache_gb = 250
 [[source]]
 name = "impossible-swebench-conflicting"
 env.taskset.split = "conflicting"
-env.taskset.id = "graft_swesmith.impossible_swebench"
+env.taskset.id = "impossible-swebench"
 env.taskset.manifest_file = "environments/graft_swesmith/data/impossible_swebench_arm64.json"
 env.agent.harness.id = "bash"
 env.agent.harness.compaction = "None"
