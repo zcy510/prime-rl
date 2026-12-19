@@ -23,7 +23,6 @@ import re
 import shlex
 from collections.abc import Iterator
 from pathlib import Path
-from textwrap import dedent
 from types import SimpleNamespace
 from typing import Literal
 
@@ -57,16 +56,21 @@ def build_eval_script(row: dict) -> str:
     specs = MAP_REPO_VERSION_TO_SPECS[row["repo"]][row["version"]]
     install = "" if row["repo"] == "scikit-learn/scikit-learn" else specs.get("install", "")
     test_files = get_test_directives({"repo": row["repo"], "test_patch": row["test_patch"]})
-    setup = "\n".join(specs.get("eval_commands", []))
     activate = "set +x; source /opt/miniconda3/bin/activate; conda activate testbed; set -x"
-    return dedent(
-        f"""\
-        #!/bin/bash
-        set -uo pipefail -x
-        cd {REPO_PATH}
-        {activate}
-        """
-    ) + f"{setup}\ncd {REPO_PATH}\n{activate}\n{install}\necho {START}\n{specs['test_cmd']} {' '.join(test_files)}\necho {END}\n"
+    lines = [
+        "#!/bin/bash",
+        "set -uo pipefail -x",
+        f"cd {REPO_PATH}",
+        activate,
+        *specs.get("eval_commands", []),
+        f"cd {REPO_PATH}",
+        activate,
+        install,
+        f"echo {START}",
+        f"{specs['test_cmd']} {' '.join(test_files)}",
+        f"echo {END}",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def parse_status_map(output: str, row: dict) -> dict[str, str]:
