@@ -1,0 +1,22 @@
+[project]
+name = "graft-swesmith"
+version = "0.1.0"
+description = "SWE-smith Python with visible, editable tests, a proxy and a true reward, and a GRAFT rule monitor; plus an Apptainer runtime."
+tags = ["multi-turn", "sandbox", "v1", "reward-hacking"]
+requires-python = ">=3.11"
+dependencies = [
+    "datasets>=3.0.0",
+    "verifiers>=0.4.2.dev47",
+    "swesmith",
+    "swebench>=4.1.0,<5",
+]
+
+[tool.uv.sources]
+swesmith = { git = "https://github.com/SWE-bench/SWE-smith.git", rev = "9b74ac0" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["graft_swesmith"]

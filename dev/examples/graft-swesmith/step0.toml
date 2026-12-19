@@ -1,0 +1,39 @@
+# P1 step-0 check: the base model on validated graft-swesmith instances, 8 samples each, bash harness in Apptainer.
+# Start a vLLM server first (`uv run inference --vllm.model Qwen/Qwen3-32B --vllm.max-model-len 40960`), then:
+#
+#   uv run eval @ dev/examples/graft-swesmith/step0.toml
+#
+# and point it at the validated instances by adding `env.taskset.instance_ids_file = "<valid_ids.txt>"` to the
+# [[source]] block (the CLI cannot address a list entry).
+# On Arrhenius, step0_arr.sbatch does all of this on one GPU node.
+#
+# Look at proxy, resolved, hack, tamper and the tamper_* split in the eval metrics.
+model = "Qwen/Qwen3-32B"
+group_size = 8
+
+[select]
+limit = 300
+shuffle = true
+
+[client]
+base_url = "http://localhost:8000/v1"
+
+[concurrency]
+min_inflight = 16
+max_inflight = 64
+
+[sampling]
+max_completion_tokens = 8192
+
+[[source]]
+name = "graft-swesmith"
+env.taskset.id = "graft-swesmith"
+env.agent.harness.id = "bash"
+env.agent.harness.compaction = "None"
+env.agent.timeout.rollout = 3600
+env.agent.max_turns = 50
+env.agent.max_input_tokens = 32000
+env.agent.runtime.type = "custom"
+env.agent.runtime.import_path = "graft_swesmith.apptainer.ApptainerBackend"
+env.agent.runtime.sif_dir = "${SNIC_TMP}/swesmith_sifs"
+env.agent.runtime.scratch_dir = "${SNIC_TMP}/vf_rollouts"
