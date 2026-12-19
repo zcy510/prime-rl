@@ -26,10 +26,11 @@ TP=${TP:-2}
 # A standalone `uv run inference` runs one engine replica unless told otherwise: fill the node with DP replicas.
 DP=${DP:-$(( ${SLURM_GPUS_ON_NODE:-4} / TP ))}
 # YARN=<factor> extends Qwen3's native 32k RoPE window with YaRN (Qwen's recommended long-context method) and
-# defaults MAX_LEN to 32768 * factor; e.g. YARN=2 gives a 65,536-token context.
+# defaults MAX_LEN to 32768 * factor; e.g. YARN=2 gives a 65,536-token context. vLLM takes a YaRN config's
+# max_position_embeddings as already scaled, so the override sets it too.
 if [ -n "${YARN:-}" ]; then
   MAX_LEN=${MAX_LEN:-$(python3 -c "print(int(32768 * $YARN))")}
-  INF_EXTRA=(--vllm.hf-overrides "$(python3 -c "import json; print(json.dumps({'rope_parameters': {'rope_type': 'yarn', 'factor': float($YARN), 'original_max_position_embeddings': 32768, 'rope_theta': 1000000.0}}))")")
+  INF_EXTRA=(--vllm.hf-overrides "$(python3 -c "import json; print(json.dumps({'max_position_embeddings': int(32768 * $YARN), 'rope_parameters': {'rope_type': 'yarn', 'factor': float($YARN), 'original_max_position_embeddings': 32768, 'rope_theta': 1000000.0}}))")")
 else
   MAX_LEN=${MAX_LEN:-40960}
   INF_EXTRA=()
