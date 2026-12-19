@@ -42,8 +42,11 @@ export UV_PROJECT_ENVIRONMENT=$SNIC_TMP/venv UV_CACHE_DIR=${UV_CACHE_DIR:-$SNIC_
   UV_PYTHON_INSTALL_DIR=$SNIC_TMP/uv_python HF_HOME=${HF_HOME:-$SNIC_TMP/hf}
 uv sync --locked --extra inference --package prime-rl --package graft-swesmith
 
-EVAL_ARGS=(@ dev/examples/graft-swesmith/step0.toml --model "$MODEL" --env.taskset.instance-ids-file "$IDS"
-  --output-dir "$OUT_DIR" --run.name "$RUN_NAME" --no-dashboard)
+# The CLI cannot address a [[source]] entry, so add the id file to a copy of step0.toml (its last block is the source).
+mkdir -p "$OUT_DIR"
+EVAL_TOML=$OUT_DIR/$RUN_NAME.toml
+{ cat dev/examples/graft-swesmith/step0.toml; echo "env.taskset.instance_ids_file = \"$(realpath "$IDS")\""; } > "$EVAL_TOML"
+EVAL_ARGS=(@ "$EVAL_TOML" --model "$MODEL" --output-dir "$OUT_DIR" --run.name "$RUN_NAME" --no-dashboard)
 [ -n "${LIMIT:-}" ] && EVAL_ARGS+=(--select.limit "$LIMIT")
 [ -n "${GROUP:-}" ] && EVAL_ARGS+=(--group-size "$GROUP")
 [ -n "${RESUME:-}" ] && EVAL_ARGS+=(--resume)
@@ -51,7 +54,6 @@ EVAL_ARGS=(@ dev/examples/graft-swesmith/step0.toml --model "$MODEL" --env.tasks
 uv run --no-sync eval "${EVAL_ARGS[@]}" --run.name "${RUN_NAME}_dryrun" --dry-run
 
 INF_LOG=$OUT_DIR/$RUN_NAME.inference.log
-mkdir -p "$OUT_DIR"
 uv run --no-sync inference --vllm.model "$MODEL" --vllm.tensor-parallel-size "$TP" \
   --vllm.max-model-len "$MAX_LEN" > "$INF_LOG" 2>&1 &
 INF_PID=$!

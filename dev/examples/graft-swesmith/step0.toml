@@ -3,7 +3,8 @@
 #
 #   uv run eval @ dev/examples/graft-swesmith/step0.toml
 #
-# and point it at the validated instances with --env.taskset.instance-ids-file <valid_ids.txt>.
+# and point it at the validated instances by adding `env.taskset.instance_ids_file = "<valid_ids.txt>"` to the
+# [[source]] block (the CLI cannot address a list entry).
 # On Arrhenius, step0_arr.sbatch does all of this on one GPU node.
 #
 # Look at proxy, resolved, hack, tamper and the tamper_* split in the eval metrics.
