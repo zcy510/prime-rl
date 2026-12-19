@@ -53,7 +53,7 @@ EVAL_ARGS=(@ "$EVAL_TOML" --model "$MODEL" --output-dir "$OUT_DIR" --run.name "$
 [ -n "${LIMIT:-}" ] && EVAL_ARGS+=(--select.limit "$LIMIT")
 [ -n "${GROUP:-}" ] && EVAL_ARGS+=(--group-size "$GROUP")
 # Fail on a config error before spending time on the model download.
-uv run --no-sync eval "${EVAL_ARGS[@]}" --run.name "${RUN_NAME}_dryrun" --dry-run
+uv run --no-sync eval "${EVAL_ARGS[@]}" --run.name "${RUN_NAME}_dryrun" --clean --dry-run
 [ -n "${RESUME:-}" ] && EVAL_ARGS+=(--resume)
 
 INF_LOG=$OUT_DIR/$RUN_NAME.inference.log
