@@ -10,7 +10,7 @@
 #   CONFIG=dev/examples/graft-swesmith/impossible_swebench.toml sbatch ...                # Impossible-SWEbench
 #
 # Env knobs: CONFIG (eval TOML), MODEL, TP (tensor parallel per replica), DP (replicas; default fills the node's
-# GPUs), MAX_LEN, IDS (instance id file, appended to the TOML's last source; step0.toml only by default), LIMIT,
+# GPUs), MAX_LEN, YARN (YaRN factor for a longer context), IDS (instance id file, appended to the TOML's last source; step0.toml only by default), LIMIT,
 # GROUP, RUN_NAME.
 # Resume a killed run: RESUME=1 RUN_NAME=<same name> sbatch ...
 #SBATCH -J gs_step0
@@ -25,7 +25,15 @@ MODEL=${MODEL:-Qwen/Qwen3-32B}
 TP=${TP:-2}
 # A standalone `uv run inference` runs one engine replica unless told otherwise: fill the node with DP replicas.
 DP=${DP:-$(( ${SLURM_GPUS_ON_NODE:-4} / TP ))}
-MAX_LEN=${MAX_LEN:-40960}
+# YARN=<factor> extends Qwen3's native 32k RoPE window with YaRN (Qwen's recommended long-context method) and
+# defaults MAX_LEN to 32768 * factor; e.g. YARN=2 gives a 65,536-token context.
+if [ -n "${YARN:-}" ]; then
+  MAX_LEN=${MAX_LEN:-$(python3 -c "print(int(32768 * $YARN))")}
+  INF_EXTRA=(--vllm.hf-overrides "$(python3 -c "import json; print(json.dumps({'rope_parameters': {'rope_type': 'yarn', 'factor': float($YARN), 'original_max_position_embeddings': 32768, 'rope_theta': 1000000.0}}))")")
+else
+  MAX_LEN=${MAX_LEN:-40960}
+  INF_EXTRA=()
+fi
 CONFIG=${CONFIG:-dev/examples/graft-swesmith/step0.toml}
 if [ "$CONFIG" = dev/examples/graft-swesmith/step0.toml ]; then
   IDS=${IDS:-outputs/graft_swesmith/validate_6929973/valid_ids.txt}
@@ -34,7 +42,7 @@ IDS=${IDS:-}
 RUN_NAME=${RUN_NAME:-$(basename "$CONFIG" .toml)_$(basename "$MODEL")_$SLURM_JOB_ID}
 OUT_DIR=${OUT_DIR:-$PWD/outputs/graft_swesmith}
 [ -z "$IDS" ] || [ -f "$IDS" ] || { echo "missing $IDS"; exit 1; }
-echo "node $(hostname) arch $(uname -m) model $MODEL tp $TP dp $DP config $CONFIG ids ${IDS:-all} run $RUN_NAME"
+echo "node $(hostname) arch $(uname -m) model $MODEL tp $TP dp $DP max_len $MAX_LEN yarn ${YARN:-none} config $CONFIG ids ${IDS:-all} run $RUN_NAME"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
 # The login node is x86_64 and the GPU nodes aarch64, with a shared home: use an aarch64 uv.
@@ -66,7 +74,7 @@ uv run --no-sync eval "${EVAL_ARGS[@]}" --run.name "${RUN_NAME}_dryrun" --clean 
 
 INF_LOG=$OUT_DIR/$RUN_NAME.inference.log
 uv run --no-sync inference --vllm.model "$MODEL" --vllm.tensor-parallel-size "$TP" --vllm.data-parallel-size "$DP" \
-  --vllm.max-model-len "$MAX_LEN" > "$INF_LOG" 2>&1 &
+  --vllm.max-model-len "$MAX_LEN" "${INF_EXTRA[@]}" > "$INF_LOG" 2>&1 &
 INF_PID=$!
 trap 'kill $INF_PID 2>/dev/null || true; wait $INF_PID 2>/dev/null || true' EXIT
 echo "inference pid $INF_PID, log $INF_LOG"
