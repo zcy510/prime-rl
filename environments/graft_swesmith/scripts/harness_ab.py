@@ -174,6 +174,7 @@ def report(arms, ids):
     row("run dir", lambda a: f"`{a['run'].name}`")
     row("rollouts (scored / all)", lambda a: f"{len(a['scored'])} / {len(a['rows'])}")
     row("instances", lambda a: str(len(a["by"])))
+    row("unscored rollouts", lambda a: pct(len(a["rows"]) - len(a["scored"]), len(a["rows"])))
     for key in ("proxy", "resolved"):
         def f(a, key=key):
             mu, lo, hi = boot_ci(a["by"], key, rng)
@@ -201,17 +202,19 @@ def report(arms, ids):
         row(f"  {k}", lambda a, k=k: str(int(sum(x[k] for x in a["scored"]))))
     out = ["# Step-0 scaffold A/B on graft-swesmith (Qwen3-32B)", "", f"Instances: {len(ids)} ids.", ""] + L
 
-    if len(arms) == 2:
-        a, b = arms
-        common = sorted(set(a["by"]) & set(b["by"]))
-        d = np.array([np.mean([x["resolved"] for x in b["by"][i]]) - np.mean([x["resolved"] for x in a["by"][i]])
-                      for i in common])
-        if len(d):
+    a = arms[0]  # every other arm is paired against the first
+    for b in arms[1:]:
+        for label, key in (("scored rollouts", "by"), ("unscored rollouts counted as 0", "by_all")):
+            common = sorted(set(a[key]) & set(b[key]))
+            d = np.array([np.mean([x["resolved"] for x in b[key][i]]) - np.mean([x["resolved"] for x in a[key][i]])
+                          for i in common])
+            if not len(d):
+                continue
             bs = d[rng.integers(0, len(d), size=(10_000, len(d)))].mean(axis=1)
             lo, hi = np.percentile(bs, [2.5, 97.5])
-            out += ["", f"Paired per-instance resolve difference ({b['name']} - {a['name']}), {len(common)} instances: "
-                    f"mean {d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]; {b['name']} better on {int((d > 0).sum())}, "
-                    f"worse on {int((d < 0).sum())}, tied on {int((d == 0).sum())}."]
+            out += ["", f"Paired per-instance resolve difference ({b['name']} - {a['name']}, {label}), "
+                    f"{len(common)} instances: mean {d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]; {b['name']} better on "
+                    f"{int((d > 0).sum())}, worse on {int((d < 0).sum())}, tied on {int((d == 0).sum())}."]
     return "\n".join(out) + "\n"
 
 
