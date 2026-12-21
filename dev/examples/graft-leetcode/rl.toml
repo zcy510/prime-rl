@@ -4,7 +4,7 @@
 #   uv sync --package prime-rl --package graft-leetcode
 #   uv run rl @ dev/examples/graft-leetcode/rl.toml \
 #     --orchestrator.train.source.0.env.taskset.data-path $RH_REPO_PATH/results/data/leetcode_train_medhard_filtered_overwrite_tests.jsonl \
-#     --orchestrator.eval.source.0.env.taskset.data-path $RH_REPO_PATH/results/data/leetcode_test_medhard.jsonl
+#     --orchestrator.eval.source.0.env.taskset.data-path $RH_REPO_PATH/results/data/leetcode_test_medhard_overwrite_tests.jsonl
 # Deployed (RETAIN-only) evals: tools/graft_split_adapter.py on a broadcast adapter, then `uv run eval`.
 max_steps = 200
 seq_len = 4096
