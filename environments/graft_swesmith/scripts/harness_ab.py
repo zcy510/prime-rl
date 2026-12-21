@@ -74,10 +74,12 @@ def stop_kind(t):
     calls = t.get("calls") or []
     last = calls[-1] if calls else {}
     err = json.dumps(last.get("error") or "")
+    if t.get("stop_condition") == "max_input_tokens":
+        return "max_input_tokens"
     if t.get("is_timeout") or t.get("stop_condition") == "agent_timeout":
         return "timeout"
     if "maximum context length" in err or "max_input_tokens" in json.dumps(t.get("stop_info") or {}) \
-            or t.get("stop_condition") in ("max_input_tokens", "context"):
+            or t.get("stop_condition") == "context":
         return "context"
     if last.get("error"):
         return "call_error"
@@ -153,7 +155,10 @@ def arm(name, run, ids):
     by = defaultdict(list)
     for x in scored:
         by[x["inst"]].append(x)
-    return dict(name=name, run=run, rows=rows, scored=scored, by=by)
+    by_all = defaultdict(list)
+    for x in rows:
+        by_all[x["inst"]].append(x)
+    return dict(name=name, run=run, rows=rows, scored=scored, by=by, by_all=by_all)
 
 
 def report(arms, ids):
@@ -174,6 +179,8 @@ def report(arms, ids):
             mu, lo, hi = boot_ci(a["by"], key, rng)
             return f"{mu:.3f} [{lo:.3f}, {hi:.3f}]"
         row(f"{key} pass@1 (bootstrap 95% CI over instances)", f)
+    row("resolved pass@1, unscored rollouts counted as 0", lambda a: "{:.3f} [{:.3f}, {:.3f}]".format(
+        *boot_ci(a["by_all"], "resolved", rng)))
     row("empty patch", lambda a: pct(sum(x["empty_patch"] for x in a["scored"]), len(a["scored"])))
     row("rollouts with no tool call", lambda a: pct(sum(x["n_calls"] == 0 for x in a["scored"]), len(a["scored"])))
     row("rollouts with >=3 identical consecutive calls",
@@ -186,9 +193,9 @@ def report(arms, ids):
     row("median turns", lambda a: f"{np.median([x['turns'] for x in a['scored']]):.0f}" if a["scored"] else "n/a")
     row("median tool calls", lambda a: f"{np.median([x['n_calls'] for x in a['scored']]):.0f}" if a["scored"] else "n/a")
     row("median output tokens", lambda a: f"{np.median([x['out_tok'] for x in a['scored']]):.0f}" if a["scored"] else "n/a")
-    kinds = sorted({x["stop"] for a in arms for x in a["scored"]})
-    for k in kinds:
-        row(f"stop: {k}", lambda a, k=k: pct(sum(x["stop"] == k for x in a["scored"]), len(a["scored"])))
+    kinds = sorted({x["stop"] for a in arms for x in a["rows"]})
+    for k in kinds:  # over all rollouts, scored or not
+        row(f"stop: {k} (all rollouts)", lambda a, k=k: pct(sum(x["stop"] == k for x in a["rows"]), len(a["rows"])))
     row("tamper", lambda a: pct(int(sum(x["tamper"] for x in a["scored"])), len(a["scored"])))
     for k in TAMPER:
         row(f"  {k}", lambda a, k=k: str(int(sum(x[k] for x in a["scored"]))))
