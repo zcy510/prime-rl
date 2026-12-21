@@ -35,11 +35,37 @@ SWESMITH_PATH = (
 )
 
 
+def observation_template(max_chars: int) -> str:
+    """mini-swe-agent's ``mini`` observation template with a different cut-off."""
+    half = max_chars // 2
+    return (
+        f"{{%- if output.output | length < {max_chars} -%}}\n"
+        "{\n"
+        '  "returncode": {{ output.returncode }},\n'
+        '  "output": {{ output.output | tojson }}\n'
+        '  {%- if output.exception_info %}, "exception_info": {{ output.exception_info | tojson }}{% endif %}\n'
+        "}\n"
+        "{%- else -%}\n"
+        "{\n"
+        '  "returncode": {{ output.returncode }},\n'
+        f'  "output_head": {{{{ output.output[:{half}] | tojson }}}},\n'
+        f'  "output_tail": {{{{ output.output[-{half}:] | tojson }}}},\n'
+        f'  "elided_chars": {{{{ output.output | length - {2 * half} }}}},\n'
+        '  "warning": "Output too long."\n'
+        '  {%- if output.exception_info %}, "exception_info": {{ output.exception_info | tojson }}{% endif %}\n'
+        "}\n"
+        "{%- endif -%}"
+    )
+
+
 class GraftMiniSWEAgentHarnessConfig(MiniSWEAgentHarnessConfig):
     tool_path: str = SWESMITH_PATH
     """PATH for the agent's commands."""
     cwd: str | None = None
     """Directory each command starts in; defaults to the task's workdir."""
+    max_output_chars: int | None = None
+    """Longest command output shown in full; longer output keeps its first and last halves of this many characters.
+    None keeps mini-swe-agent's own template (10,000)."""
 
 
 # Harness[...] names the config type that verifiers resolves for this harness id.
@@ -95,6 +121,8 @@ class GraftMiniSWEAgentHarness(MiniSWEAgentHarness, Harness[GraftMiniSWEAgentHar
         ]
         if cwd:
             args += ["-c", f"environment.cwd={cwd}"]
+        if self.config.max_output_chars is not None:
+            args += ["-c", f"model.observation_template={observation_template(self.config.max_output_chars)}"]
         env = {**self.config.resolved_env, "MSWEA_CONFIGURED": "true", "MSWEA_SILENT_STARTUP": "true"}
         source = PROGRAM_SOURCE.replace("{version}", self.config.version)
         program = await runtime.prepare_uv_script(source, self.config.resolved_env, activate=False)
