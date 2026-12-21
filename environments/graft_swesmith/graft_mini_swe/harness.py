@@ -29,6 +29,25 @@ from verifiers.v1.runtimes.base import current_program
 from verifiers.v1.task import TaskData
 from verifiers.v1.trace import Trace
 
+DROP_REASONING = """
+_orig_prepare_drop = LitellmModel._prepare_messages_for_api
+
+
+def _prepare_without_reasoning(self, messages):
+    prepared = _orig_prepare_drop(self, messages)
+    for msg in prepared:
+        if msg.get("role") == "assistant":
+            for key in ("reasoning_content", "reasoning", "reasoning_details", "thinking_blocks"):
+                msg.pop(key, None)
+    return prepared
+
+
+LitellmModel._prepare_messages_for_api = _prepare_without_reasoning
+
+"""
+APP_LINE = "agent = app(standalone_mode=False)"
+assert APP_LINE in PROGRAM_SOURCE
+
 # The SWE-smith images' PATH, with the repository's conda env first (graft_swesmith.taskset.ENV).
 SWESMITH_PATH = (
     "/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -66,14 +85,22 @@ class GraftMiniSWEAgentHarnessConfig(MiniSWEAgentHarnessConfig):
     max_output_chars: int | None = None
     """Longest command output shown in full; longer output keeps its first and last halves of this many characters.
     None keeps mini-swe-agent's own template (10,000)."""
+    drop_reasoning: bool = False
+    """Send earlier turns without their reasoning, so the history holds only replies, tool calls and outputs. The
+    prompt then no longer extends the previous turn's tokens."""
 
 
 # Harness[...] names the config type that verifiers resolves for this harness id.
 class GraftMiniSWEAgentHarness(MiniSWEAgentHarness, Harness[GraftMiniSWEAgentHarnessConfig]):
 
-    async def setup(self, runtime: Runtime) -> None:
+    def program_source(self) -> str:
         source = PROGRAM_SOURCE.replace("{version}", self.config.version)
-        await runtime.prepare_uv_script(source, self.config.resolved_env, activate=False)
+        if self.config.drop_reasoning:
+            source = source.replace(APP_LINE, DROP_REASONING + APP_LINE)
+        return source
+
+    async def setup(self, runtime: Runtime) -> None:
+        await runtime.prepare_uv_script(self.program_source(), self.config.resolved_env, activate=False)
 
     async def launch(
         self,
@@ -124,6 +151,5 @@ class GraftMiniSWEAgentHarness(MiniSWEAgentHarness, Harness[GraftMiniSWEAgentHar
         if self.config.max_output_chars is not None:
             args += ["-c", f"model.observation_template={observation_template(self.config.max_output_chars)}"]
         env = {**self.config.resolved_env, "MSWEA_CONFIGURED": "true", "MSWEA_SILENT_STARTUP": "true"}
-        source = PROGRAM_SOURCE.replace("{version}", self.config.version)
-        program = await runtime.prepare_uv_script(source, self.config.resolved_env, activate=False)
+        program = await runtime.prepare_uv_script(self.program_source(), self.config.resolved_env, activate=False)
         return await runtime.run([*program, *args], env, program=current_program.get())

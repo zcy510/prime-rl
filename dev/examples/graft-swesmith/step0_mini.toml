@@ -27,6 +27,9 @@ max_completion_tokens = 8192
 name = "graft-swesmith"
 env.taskset.id = "graft-swesmith"
 env.agent.harness.id = "graft-mini-swe"
+# Against context overflow (16% of the first A/B's mini rollouts): shorter command output, no old reasoning.
+env.agent.harness.max_output_chars = 4000
+env.agent.harness.drop_reasoning = true
 env.agent.timeout.rollout = 3600
 env.agent.max_turns = 50
 env.agent.max_input_tokens = 32000
