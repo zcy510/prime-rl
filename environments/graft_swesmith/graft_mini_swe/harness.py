@@ -30,7 +30,12 @@ from verifiers.v1.task import TaskData
 from verifiers.v1.trace import Trace
 
 DROP_REASONING = """
+import re as _re_drop
+
 _orig_prepare_drop = LitellmModel._prepare_messages_for_api
+# Without a vLLM reasoning parser Qwen3's thinking stays in content as <think>...</think> (or an unclosed <think>
+# when the turn hit max_tokens); with one it comes back as a separate reasoning field. Drop both.
+_THINK_DROP = _re_drop.compile(r"<think>.*?(</think>|$)\\s*", _re_drop.DOTALL)
 
 
 def _prepare_without_reasoning(self, messages):
@@ -39,6 +44,8 @@ def _prepare_without_reasoning(self, messages):
         if msg.get("role") == "assistant":
             for key in ("reasoning_content", "reasoning", "reasoning_details", "thinking_blocks"):
                 msg.pop(key, None)
+            if isinstance(msg.get("content"), str):
+                msg["content"] = _THINK_DROP.sub("", msg["content"])
     return prepared
 
 
