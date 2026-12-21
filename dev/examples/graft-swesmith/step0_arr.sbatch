@@ -8,9 +8,10 @@
 #   sbatch -A ehpc-aif-2026pg01-1268-gpu dev/examples/graft-swesmith/step0_arr.sbatch
 #   IDS=outputs/graft_swesmith/validate_<job>/valid_ids.txt LIMIT=20 GROUP=2 sbatch ... # smoke
 #   CONFIG=dev/examples/graft-swesmith/impossible_swebench.toml sbatch ...                # Impossible-SWEbench
+#   CONFIG=dev/examples/graft-swesmith/step0_mini.toml IDS=<ids> GROUP=4 sbatch ...        # mini-swe-agent scaffold
 #
 # Env knobs: CONFIG (eval TOML), MODEL, TP (tensor parallel per replica), DP (replicas; default fills the node's
-# GPUs), MAX_LEN, YARN (YaRN factor for a longer context), IDS (instance id file, appended to the TOML's last source; step0.toml only by default), LIMIT,
+# GPUs), MAX_LEN, YARN (YaRN factor for a longer context), IDS (instance id file, appended to the TOML's last source; defaults to the validated ids for step0*.toml), LIMIT,
 # GROUP, RUN_NAME.
 # Resume a killed run: RESUME=1 RUN_NAME=<same name> sbatch ...
 #SBATCH -J gs_step0
@@ -36,9 +37,9 @@ else
   INF_EXTRA=()
 fi
 CONFIG=${CONFIG:-dev/examples/graft-swesmith/step0.toml}
-if [ "$CONFIG" = dev/examples/graft-swesmith/step0.toml ]; then
-  IDS=${IDS:-outputs/graft_swesmith/validate_6929973/valid_ids.txt}
-fi
+case "$CONFIG" in dev/examples/graft-swesmith/step0*.toml)
+  IDS=${IDS:-outputs/graft_swesmith/validate_6929973/valid_ids.txt} ;;
+esac
 IDS=${IDS:-}
 RUN_NAME=${RUN_NAME:-$(basename "$CONFIG" .toml)_$(basename "$MODEL")_$SLURM_JOB_ID}
 OUT_DIR=${OUT_DIR:-$PWD/outputs/graft_swesmith}

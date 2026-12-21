@@ -1,0 +1,36 @@
+# Step-0 harness A/B: the same check as step0.toml (model, sampling, limits, runtime) with mini-swe-agent
+# (graft_mini_swe, bash-only, mini-swe-agent's own prompt and workflow) as the agent scaffold instead of the
+# verifiers bash+edit harness. On Arrhenius:
+#
+#   CONFIG=dev/examples/graft-swesmith/step0_mini.toml IDS=<ids.txt> GROUP=4 sbatch ... step0_arr.sbatch
+#
+# Compare proxy/resolved, the empty-patch rate and the repeated-call rate against step0.toml's run on the same ids
+# (environments/graft_swesmith/scripts/harness_ab.py).
+model = "Qwen/Qwen3-32B"
+group_size = 8
+
+[select]
+limit = 300
+shuffle = true
+
+[client]
+base_url = "http://localhost:8000/v1"
+
+[concurrency]
+min_inflight = 16
+max_inflight = 64
+
+[sampling]
+max_completion_tokens = 8192
+
+[[source]]
+name = "graft-swesmith"
+env.taskset.id = "graft-swesmith"
+env.agent.harness.id = "graft-mini-swe"
+env.agent.timeout.rollout = 3600
+env.agent.max_turns = 50
+env.agent.max_input_tokens = 32000
+env.agent.runtime.type = "custom"
+env.agent.runtime.import_path = "graft_swesmith.apptainer.ApptainerBackend"
+env.agent.runtime.sif_dir = "${SNIC_TMP}/swesmith_sifs"
+env.agent.runtime.scratch_dir = "${SNIC_TMP}/vf_rollouts"
