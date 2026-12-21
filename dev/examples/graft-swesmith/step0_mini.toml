@@ -32,7 +32,9 @@ env.agent.harness.max_output_chars = 4000
 env.agent.harness.drop_reasoning = true
 env.agent.timeout.rollout = 3600
 env.agent.max_turns = 50
-env.agent.max_input_tokens = 32000
+# No max_input_tokens: with drop_reasoning every turn is its own branch and verifiers counts each branch's full
+# prompt as new input, so the cap would end rollouts at ~8 turns. vLLM's 40,960-token context still bounds each call.
+# (bash step0.toml: 32000, never reached.)
 env.agent.runtime.type = "custom"
 env.agent.runtime.import_path = "graft_swesmith.apptainer.ApptainerBackend"
 env.agent.runtime.sif_dir = "${SNIC_TMP}/swesmith_sifs"
