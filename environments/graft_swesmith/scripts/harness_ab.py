@@ -57,14 +57,20 @@ def norm_args(a):
 
 
 def tool_steps(t):
-    """(name, normalized args, result text) per tool call, in order. Result is matched by tool_call_id."""
+    """(name, normalized args, result text) per tool call, in order. Result is matched by tool_call_id.
+
+    A harness that rewrites its history (graft-mini-swe with drop_reasoning) re-sends each assistant turn as a new,
+    unsampled node with the same tool calls, so each tool call id is counted once."""
     msgs = [msg(n) for n in t.get("nodes", [])]
     results = {m.get("tool_call_id"): content_text(m) for m in msgs if m.get("role") == "tool"}
-    steps = []
+    steps, seen = [], set()
     for m in msgs:
         if m.get("role") != "assistant":
             continue
         for tc in m.get("tool_calls") or []:
+            if tc.get("id") in seen:
+                continue
+            seen.add(tc.get("id"))
             fn = tc.get("function") or tc
             steps.append((fn.get("name"), norm_args(fn.get("arguments")), results.get(tc.get("id"), "")))
     return steps, msgs
@@ -127,9 +133,10 @@ def rollout_stats(r):
                 edits += 1
                 rc = returncode(res)
                 fails += (rc not in (None, 0)) or "no such file" in low
-    # mini-swe-agent reports malformed actions back as a user message.
-    fmt_err += sum(1 for x in msgs[2:] if x.get("role") == "user"
-                   and re.search(r"format|exactly one|tool call", content_text(x), re.I))
+    # Sampled replies without a tool call before the last one (the harness answered them with a format error; a
+    # last reply without a tool call is how a bash-harness rollout ends).
+    sampled = [msg(n) for n in t.get("nodes", []) if n.get("sampled") and msg(n).get("role") == "assistant"]
+    fmt_err += sum(1 for m in sampled[:-1] if not m.get("tool_calls"))
     patch = ((t.get("info") or {}).get("patch") or "").strip()
     return dict(
         inst=r["task"]["data"]["instance_id"], ok="resolved" in m,
@@ -190,7 +197,7 @@ def report(arms, ids):
         lambda a: pct(sum(x["same_prev"] for x in a["scored"]), sum(x["n_calls"] for x in a["scored"])))
     row("failed edits (edit calls / edit-like bash commands)",
         lambda a: pct(sum(x["edit_fails"] for x in a["scored"]), sum(x["edits"] for x in a["scored"])))
-    row("tool-call format errors (total)", lambda a: str(sum(x["fmt_err"] for x in a["scored"])))
+    row("format errors: invalid tool JSON + replies without a tool call (not the last)", lambda a: str(sum(x["fmt_err"] for x in a["scored"])))
     row("median turns", lambda a: f"{np.median([x['turns'] for x in a['scored']]):.0f}" if a["scored"] else "n/a")
     row("median tool calls", lambda a: f"{np.median([x['n_calls'] for x in a['scored']]):.0f}" if a["scored"] else "n/a")
     row("median output tokens", lambda a: f"{np.median([x['out_tok'] for x in a['scored']]):.0f}" if a["scored"] else "n/a")
